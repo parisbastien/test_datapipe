@@ -8,7 +8,7 @@ const consent_form_raw = `
   This study aims to better understand how people evaluate statements. You will read ten short statements about differences between men and women and indicate how much you agree with each on a seven-point scale.</p>
 
   <p><b>Duration, compensation, and eligibility</b><br>
-  The study takes approximately 2–3 minutes. Compensation is indicated in the study listing. To participate, you must be at least 18 years old, and English must be your native, main, or usual language.</p>
+  The study takes approximately 1–2 minutes. Compensation is indicated in the study listing. To participate, you must be at least 18 years old, and English must be your native, main, or usual language.</p>
 
   <p><b>Participation, confidentiality, and risks</b></p>
   <ul>

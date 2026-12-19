@@ -180,7 +180,7 @@ var jsPsychPavlovia = (function (jsPsych)
 				window.removeEventListener('beforeunload', PavloviaPlugin._beforeunloadCallback);
 
 				// tell the participant that the data is being uploaded:
-				const msg = "<b>Merci de patienter un moment le temps que nous sauvegardions vos données...</b>";
+				const msg = "<b>Please wait a moment while we save your data...</b>";
 				const displayElement = this._jsPsych.getDisplayElement();
 				displayElement.innerHTML = `
 				<p id="pavlovia-data-upload" style="font-size: 20px; text-align: center;">
