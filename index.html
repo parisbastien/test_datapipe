@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Study</title>
+  <script src="jspsych/jspsych.js"></script>
+  <script src="jspsych/plugin-pavlovia.js"></script>
+  <script src="jspsych/plugin-survey-html-form.js"></script>
+  <script src="jspsych/plugin-survey-likert.js"></script>
+  <script src="materials/consent_form.js"></script>
+  <link href="jspsych/jspsych.css" rel="stylesheet">
+  <style>
+    .jspsych-content { max-width: 900px; }
+    .jspsych-survey-likert-statement { font-weight: normal; }
+    .jspsych-survey-likert-opts li label { font-size: 15px; }
+  </style>
+</head>
+<body></body>
+<script>
+  // Set these before launching the experiment.
+  const completionCodes = {
+    prolific: "REPLACE_WITH_PROLIFIC_CODE",
+    cloudresearch: "REPLACE_WITH_CLOUDRESEARCH_CODE"
+  };
+
+  const params = new URLSearchParams(location.search);
+  const requestedPlatform = (params.get("platform") || "").toLowerCase();
+  const platform = ["prolific", "cloudresearch"].includes(requestedPlatform)
+    ? requestedPlatform
+    : params.has("PROLIFIC_PID") ? "prolific"
+    : params.has("participantId") ? "cloudresearch" : "";
+
+  let consentGiven = false;
+  let statementsCompleted = false;
+
+  const jsPsych = initJsPsych({
+    on_finish: function() {
+      if (!consentGiven || !statementsCompleted) {
+        jsPsych.getDisplayElement().innerHTML = "<p>The study has ended.</p>";
+        return;
+      }
+
+      const code = completionCodes[platform];
+      const display = jsPsych.getDisplayElement();
+      display.innerHTML = "<h2>Thank you for participating!</h2>";
+      if (code) {
+        const message = document.createElement("p");
+        message.textContent = "Your completion code is: " + code;
+        display.appendChild(message);
+      } else {
+        for (const [name, value] of Object.entries(completionCodes)) {
+          const message = document.createElement("p");
+          message.textContent = (name === "prolific" ? "Prolific" : "CloudResearch") +
+            " completion code: " + value;
+          display.appendChild(message);
+        }
+      }
+    }
+  });
+
+  jsPsych.data.addProperties({
+    participant_id: jsPsych.randomization.randomID(12),
+    platform: platform,
+    prolific_pid: params.get("PROLIFIC_PID"),
+    prolific_study_id: params.get("STUDY_ID"),
+    prolific_session_id: params.get("SESSION_ID"),
+    cloudresearch_participant_id: params.get("participantId"),
+    cloudresearch_project_id: params.get("projectId"),
+    cloudresearch_assignment_id: params.get("assignmentId")
+  });
+
+  // One pair per topic, with both equivalent framings.
+  const statementPairs = [
+    {"id": 1, "more_than": "Men dare to take more risks than women", "less_than": "Women dare to take fewer risks than men"},
+    {"id": 2, "more_than": "Women behave more maliciously than men", "less_than": "Men behave less maliciously than women"},
+    {"id": 3, "more_than": "Men have more of a sense of humor than women", "less_than": "Women have less of a sense of humor than men"},
+    {"id": 4, "more_than": "Women are better at dealing with babies than men", "less_than": "Men are less good at dealing with babies than women"},
+    {"id": 5, "more_than": "Men overestimate themselves more than women", "less_than": "Women overestimate themselves less than men"},
+    {"id": 6, "more_than": "Women are more interested in others than men", "less_than": "Men are less interested in others than women"},
+    {"id": 7, "more_than": "Men act more ambitiously than women", "less_than": "Women act less ambitiously than men"},
+    {"id": 8, "more_than": "Women have more intuition than men", "less_than": "Men have less intuition than women"},
+    {"id": 9, "more_than": "Men strive more for power than women", "less_than": "Women strive less for power than men"},
+    {"id": 10, "more_than": "Women have more doubts about decisions than men", "less_than": "Men have fewer doubts about decisions than women"}
+  ];
+
+  // Exactly five more-than and five less-than statements, in random order.
+  const statements = jsPsych.randomization.shuffle(
+    jsPsych.randomization.shuffle(statementPairs).map((pair, i) => {
+      const framing = i < 5 ? "more_than" : "less_than";
+      return { item_id: pair.id, framing: framing, statement: pair[framing] };
+    })
+  );
+
+  const pavloviaInit = {
+    type: jsPsychPavlovia,
+    command: "init"
+  };
+
+  // Page 1: consent. Checking "Yes" is required to proceed.
+  const consent = {
+    type: jsPsychSurveyHtmlForm,
+    preamble: consent_form_raw,
+    html: `
+      <label>
+        <input type="checkbox" name="consent" value="yes" required>
+        Yes, I consent to participate.
+      </label>
+      <p>If you do not consent, please close this page.</p>
+    `,
+    button_label: "Continue",
+    on_finish: function(data) {
+      consentGiven = data.response.consent === "yes";
+      data.consent = consentGiven;
+    }
+  };
+
+  // Page 2: all ten statements, with a mandatory response to every item.
+  const agreement = {
+    type: jsPsychSurveyLikert,
+    preamble: "<p>Indicate how much you agree with each statement.</p>",
+    questions: statements.map(item => ({
+      prompt: item.statement,
+      name: "item_" + item.item_id,
+      labels: ["1<br>Strongly disagree", "2", "3", "4", "5", "6", "7<br>Strongly agree"],
+      required: true
+    })),
+    randomize_question_order: false,
+    button_label: "Submit",
+    on_finish: function(data) {
+      // The jsPsych plugin returns indices 0–6; store agreement on the 1–7 scale.
+      data.ratings = statements.map((item, i) => ({
+        ...item,
+        presentation_order: i + 1,
+        agreement: data.response["item_" + item.item_id] + 1
+      }));
+      statementsCompleted = data.ratings.every(item =>
+        Number.isInteger(item.agreement) && item.agreement >= 1 && item.agreement <= 7
+      );
+    }
+  };
+
+  const pavloviaFinish = {
+    type: jsPsychPavlovia,
+    command: "finish"
+  };
+
+  // Page 3: completion code is displayed by on_finish after Pavlovia finishes.
+  jsPsych.run([
+    pavloviaInit,
+    consent,
+    {
+      timeline: [agreement, pavloviaFinish],
+      conditional_function: () => consentGiven
+    }
+  ]);
+</script>
+</html>
